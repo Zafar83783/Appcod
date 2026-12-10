@@ -1,3 +1,4 @@
+```html
 <!DOCTYPE html>
 <html lang="en" dir="ltr">
 <head>
@@ -61,6 +62,22 @@
       object-fit: contain;
       user-select: none;
       pointer-events: none;
+      will-change: transform;
+    }
+
+    @keyframes motionZoomIn {
+      0% { transform: scale(1) translate3d(0%, 0%, 0); }
+      100% { transform: scale(1.16) translate3d(-1.2%, -0.8%, 0); }
+    }
+    @keyframes motionZoomOut {
+      0% { transform: scale(1.16) translate3d(1.2%, -0.8%, 0); }
+      100% { transform: scale(1) translate3d(0%, 0%, 0); }
+    }
+    .motion-zoom-in {
+      animation: motionZoomIn var(--slide-dur, 3s) linear forwards;
+    }
+    .motion-zoom-out {
+      animation: motionZoomOut var(--slide-dur, 3s) linear forwards;
     }
 
     @keyframes fxFadeIn { from { opacity: 0; } to { opacity: 1; } }
@@ -381,6 +398,11 @@
                 <input id="fxSpeedRange" type="range" min="0.2" max="2.0" step="0.1" value="0.7" class="w-full accent-indigo-500 cursor-pointer" />
               </div>
 
+              <label class="flex items-center justify-between text-xs text-slate-300 cursor-pointer pt-1">
+                <span>Continuous Motion (Zoom In / Out)</span>
+                <input id="continuousMotionToggle" type="checkbox" checked class="accent-indigo-500 w-4 h-4" />
+              </label>
+
               <button id="applyUniformBtn" type="button" class="w-full py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 border border-slate-700 transition">
                 Set All Slides to 3.0s
               </button>
@@ -575,6 +597,7 @@
       isPlaying: false,
       loop: true,
       autoRandom: true,
+      continuousMotion: true,
       currentTime: 0,
       pxPerSec: 34,
       lastRenderedSlideIndex: -1,
@@ -629,6 +652,7 @@
       fxSpeedRange: document.getElementById('fxSpeedRange'),
       inspectorFxSpeedVal: document.getElementById('inspectorFxSpeedVal'),
       autoRandomToggle: document.getElementById('autoRandomToggle'),
+      continuousMotionToggle: document.getElementById('continuousMotionToggle'),
       moveLeftBtn: document.getElementById('moveLeftBtn'),
       moveRightBtn: document.getElementById('moveRightBtn'),
       duplicateSlideBtn: document.getElementById('duplicateSlideBtn'),
@@ -894,16 +918,22 @@
       if (index !== state.lastRenderedSlideIndex || forceTransition) {
         const oldSlide = state.slides[state.lastRenderedSlideIndex];
         if (oldSlide && state.lastRenderedSlideIndex !== index) {
-          el.prevLayer.innerHTML = `<img src="${oldSlide.src}" alt="">`;
+          const oldMotion = state.continuousMotion
+            ? (state.lastRenderedSlideIndex % 2 === 0 ? 'motion-zoom-in' : 'motion-zoom-out')
+            : '';
+          el.prevLayer.innerHTML = `<img src="${oldSlide.src}" class="${oldMotion}" style="--slide-dur:${oldSlide.duration}s; animation-delay:-${Math.max(0, oldSlide.duration - 0.5)}s;" alt="">`;
           el.prevLayer.className = 'slide-layer opacity-100';
         } else {
           el.prevLayer.innerHTML = '';
           el.prevLayer.className = 'slide-layer opacity-0';
         }
 
+        const motionCls = state.continuousMotion
+          ? (index % 2 === 0 ? 'motion-zoom-in' : 'motion-zoom-out')
+          : '';
         el.currLayer.className = 'slide-layer';
         el.currLayer.style.setProperty('--fx-dur', `${slide.fxDuration}s`);
-        el.currLayer.innerHTML = `<img src="${slide.src}" alt="">`;
+        el.currLayer.innerHTML = `<img src="${slide.src}" class="${motionCls}" style="--slide-dur:${slide.duration}s;" alt="">`;
         void el.currLayer.offsetWidth;
         el.currLayer.classList.add(slide.transition);
         state.lastRenderedSlideIndex = index;
@@ -1106,7 +1136,7 @@
         : '';
 
       const styleBlock = document.querySelector('style').innerHTML;
-      const htmlDoc = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>My Slideshow</title><style>body{margin:0;background:#04070e;overflow:hidden;display:flex;align-items:center;justify-content:center;height:100vh;}${styleBlock}.slide-stage{width:100vw;height:100vh;}</style></head><body><div class="slide-stage"><div id="p" class="slide-layer opacity-0"></div><div id="c" class="slide-layer"></div></div>${audioTag}<script>const slides=${data};let i=0;function show(){const s=slides[i];const p=document.getElementById('p');const c=document.getElementById('c');if(c.innerHTML){p.innerHTML=c.innerHTML;p.className='slide-layer opacity-100';}c.className='slide-layer';c.style.setProperty('--fx-dur',s.fxDuration+'s');c.innerHTML='<img src="'+s.src+'">';void c.offsetWidth;c.classList.add(s.transition);setTimeout(()=>{i=(i+1)%slides.length;show();},s.duration*1000);}show();<\/script></body></html>`;
+      const htmlDoc = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>My Slideshow</title><style>body{margin:0;background:#04070e;overflow:hidden;display:flex;align-items:center;justify-content:center;height:100vh;}${styleBlock}.slide-stage{width:100vw;height:100vh;}</style></head><body><div class="slide-stage"><div id="p" class="slide-layer opacity-0"></div><div id="c" class="slide-layer"></div></div>${audioTag}<script>const slides=${data};let i=0;function show(){const s=slides[i];const p=document.getElementById('p');const c=document.getElementById('c');if(c.innerHTML){p.innerHTML=c.innerHTML;p.className='slide-layer opacity-100';}const m=(i%2===0)?'motion-zoom-in':'motion-zoom-out';c.className='slide-layer';c.style.setProperty('--fx-dur',s.fxDuration+'s');c.innerHTML='<img src="'+s.src+'" class="'+m+'" style="--slide-dur:'+s.duration+'s;">';void c.offsetWidth;c.classList.add(s.transition);setTimeout(()=>{i=(i+1)%slides.length;show();},s.duration*1000);}show();<\/script></body></html>`;
 
       const blob = new Blob([htmlDoc], { type: 'text/html;charset=utf-8' });
       const url = URL.createObjectURL(blob);
@@ -1198,6 +1228,10 @@
 
     el.loopToggle.addEventListener('change', (e) => { state.loop = e.target.checked; });
     el.autoRandomToggle.addEventListener('change', (e) => { state.autoRandom = e.target.checked; });
+    el.continuousMotionToggle.addEventListener('change', (e) => {
+      state.continuousMotion = e.target.checked;
+      renderStage(true);
+    });
 
     el.fullscreenBtn.addEventListener('click', () => {
       if (!document.fullscreenElement) el.stageWrapper.requestFullscreen?.().catch(() => {});
@@ -1377,4 +1411,4 @@
     renderAll();
   </script>
 </body>
-</html>
+</html> 
